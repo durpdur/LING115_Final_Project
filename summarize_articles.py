@@ -37,49 +37,7 @@ Paper section:
 {section}
 """
 
-
-# def call_llama(article: str, max_retries: int = 3) -> str:
-#     payload = {
-#         "model": "gemma",
-#         "messages": [
-#             {"role": "system", "content": SYSTEM_PROMPT},
-#             {"role": "user", "content": USER_TEMPLATE.format(article=article)},
-#         ],
-#         "temperature": 0.2,
-#         "top_p": 0.9,
-#         "max_tokens": 900,
-#         "stream": False,
-#         "cache_prompt": False,
-#     }
-
-#     data = json.dumps(payload).encode("utf-8")
-
-#     for attempt in range(1, max_retries + 1):
-#         req = urllib.request.Request(
-#             LLAMA_URL,
-#             data=data,
-#             headers={"Content-Type": "application/json"},
-#             method="POST",
-#         )
-
-#         try:
-#             with urllib.request.urlopen(req, timeout=300) as response:
-#                 result = json.loads(response.read().decode("utf-8"))
-#                 return clean_summary(result["choices"][0]["message"]["content"])
-
-#         except urllib.error.HTTPError as e:
-#             body = e.read().decode("utf-8", errors="replace")
-#             print(f"HTTP error on attempt {attempt}: {e.code} {body}")
-
-#         except Exception as e:
-#             print(f"Error on attempt {attempt}: {e}")
-
-#         time.sleep(2 * attempt)
-
-#     return "[ERROR: failed to summarize after retries]"
-
-
-def call_llama_prompt(prompt: str, max_tokens: int, max_retries: int = 3) -> str:
+def call_llama_prompt(prompt: str, max_tokens: int ) -> str:
     payload = {
         "model": "gemma",
         "messages": [
@@ -95,29 +53,23 @@ def call_llama_prompt(prompt: str, max_tokens: int, max_retries: int = 3) -> str
 
     data = json.dumps(payload).encode("utf-8")
 
-    for attempt in range(1, max_retries + 1):
-        req = urllib.request.Request(
-            LLAMA_URL,
-            data=data,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+    
+    req = urllib.request.Request(
+        LLAMA_URL,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
 
-        try:
-            with urllib.request.urlopen(req, timeout=600) as response:
-                result = json.loads(response.read().decode("utf-8"))
-                return clean_summary(result["choices"][0]["message"]["content"])
+    try:
+        with urllib.request.urlopen(req, timeout=600) as response:
+            result = json.loads(response.read().decode("utf-8"))
+            return clean_summary(result["choices"][0]["message"]["content"])
 
-        except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", errors="replace")
-            print(f"HTTP error on attempt {attempt}: {e.code} {body}")
+    except Exception as e:
+        print(f"Error on summarize: {e}")
 
-        except Exception as e:
-            print(f"Error on attempt {attempt}: {e}")
-
-        time.sleep(2 * attempt)
-
-    return "[ERROR: failed to summarize after retries]"
+    return "[ERROR: failed to summarize]"
 
 def already_done_count() -> int:
     if not OUTPUT_CSV.exists():
@@ -128,8 +80,7 @@ def already_done_count() -> int:
 
 def clean_summary(text: str) -> str:
     text = text.strip()
-
-
+    
     if "</think>" in text:
         after_think = text.split("</think>", 1)[1].strip()
 
@@ -176,20 +127,19 @@ def summarize_paper(article: str) -> str:
     empty_chunk_summary_count = 0
     for chunk_index, chunk in enumerate(chunks, start=1):
         print(f"    Summarizing chunk {chunk_index}/{len(chunks)}...")
-
         prompt = CHUNK_TEMPLATE.format(section=chunk)
 
-        # Chunk summaries should be modest.
         chunk_summary = call_llama_prompt(
             prompt=prompt,
             max_tokens=350,
         )
+        
         print(chunk_summary)
         if chunk_summary == '':
             empty_chunk_summary_count += 1
             
         chunk_summaries.append(chunk_summary)
-    print(empty_chunk_summary_count)
+    print(f"Number of Empty Summaries:{empty_chunk_summary_count}")
 
     combined_summaries = "\n\n".join(
         f"Section {i + 1}: {summary}"
