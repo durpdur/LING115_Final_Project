@@ -3,8 +3,8 @@ import pandas as pd
 from rouge_score import rouge_scorer
 from bert_score import BERTScorer
 
-INPUT_CSV = "input_data/summary_comparison_input.csv"
-OUTPUT_CSV = "output_data/rouge_comparison.csv"
+INPUT_CSV = "input_data/scientific_paper_summary_pairs.csv"
+OUTPUT_CSV = "output_data/scientific_paper_comparison_scores.csv"
 
 df = pd.read_csv(INPUT_CSV)
 
